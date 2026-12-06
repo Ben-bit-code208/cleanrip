@@ -36,6 +36,9 @@
 #include "datel.h"
 #include "direct_di.h"
 
+extern void DVD_LowReset(u32 reset_mode);
+
+
 extern int useDirectDI; /* from main.c - when set, prefer direct MMIO */
 
 /* DVD Stuff */
