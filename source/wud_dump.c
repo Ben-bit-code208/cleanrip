@@ -237,10 +237,12 @@ int wud_dump_run(wud_dump_ctx_t *ctx) {
     u32 last_lba = ctx->next_lba;
 
     while (ctx->next_lba < ctx->end_lba && !ctx->cancelled) {
-        /* allow cancel */
-        u32 pressed = PAD_ScanPads(); (void)pressed;
+        /* allow cancel / safe stop */
+        PAD_ScanPads();
         u32 down = PAD_ButtonsDown(0);
+        extern int shutdown;
         if (down & PAD_BUTTON_B) { ctx->cancelled = 1; break; }
+        if (shutdown) { ctx->cancelled = 1; break; }
 
         u32 remain = ctx->end_lba - ctx->next_lba;
         u32 count = remain < sectors_per_chunk ? remain : sectors_per_chunk;
