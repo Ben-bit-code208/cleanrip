@@ -34,6 +34,9 @@
 #include "gc_dvd.h"
 #include "main.h"
 #include "datel.h"
+#include "direct_di.h"
+
+extern int useDirectDI; /* from main.c - when set, prefer direct MMIO */
 
 /* DVD Stuff */
 u32 dvd_hard_init = 0;
@@ -763,6 +766,24 @@ void dvd_motor_off(int eject) {
 int DVD_LowRead64(void* dst, u32 len, uint64_t offset) {
 	if (offset >> 2 > 0xFFFFFFFF)
 		return -1;
+
+	/* Direct-DI MMIO path (AHBPROT). Bypasses IOS /dev/di. */
+#ifdef HW_RVL
+	if (useDirectDI && direct_di_check_ahbprot()) {
+		/* Ensure aligned DMA buffer; callers in cleanrip use aligned buffers, but be safe. */
+		if (((u32)dst % 32) == 0 && (len % 32) == 0) {
+			return direct_di_read(dst, len, offset);
+		} else {
+			u32 aligned_len = (len + 31) & ~31u;
+			u8 *tmp = (u8*)memalign(32, aligned_len);
+			if (!tmp) return -1;
+			int r = direct_di_read(tmp, aligned_len, offset);
+			if (r == 0) memcpy(dst, tmp, len);
+			free(tmp);
+			return r;
+		}
+	}
+#endif
 
 #ifdef HW_DOL
 	if (nr_mode && nr_corr_ready) {
