@@ -644,10 +644,10 @@ DISC_INTERFACE __io_m2ldr = {
     (FN_MEDIUM_ISINSERTED)&__m2ldr_isInserted,
     (FN_MEDIUM_READSECTORS)&__m2ldr_readSectors,
     (FN_MEDIUM_WRITESECTORS)&__m2ldr_writeSectors,
-    (FN_MEDIUM_ERASESECTORS)&__m2ldr_eraseSectors,
-    (FN_MEDIUM_FLUSH)&__m2ldr_flush,
+    (FN_MEDIUM_CLEARSTATUS)&__m2ldr_clearStatus,
     (FN_MEDIUM_SHUTDOWN)&__m2ldr_shutdown,
     ~0,
     1,
     512};
+
     
