@@ -26,6 +26,7 @@ jobs:
           sudo dkp-pacman -S --noconfirm --ask 4 gamecube-tools-git libogc2 libogc2-libdvm libogc2-libntfs ppc-mxml
 
 
+
       - name: Checkout
         uses: actions/checkout@v7
 
