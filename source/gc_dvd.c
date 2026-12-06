@@ -23,7 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
-#include <ogc/dvdlow.h>
+#include <ogc/dvd.h>
 #include <malloc.h>
 #include <string.h>
 #include <time.h>

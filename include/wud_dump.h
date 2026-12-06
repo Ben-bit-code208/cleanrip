@@ -8,9 +8,11 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#define WUD_SECTOR_SIZE      0x8000u /* 32KB read blocks for performance */
-#define WUD_RAW_SECTOR       2048u
+#define WUD_CHUNK_SIZE       0x8000u /* 32KB read blocks for performance */
+
+#ifndef WUD_TOTAL_BYTES
 #define WUD_TOTAL_BYTES      ((u64)0xBA7400ULL * 2048ULL) /* 23,575,552 * 2048 = 25GB */
+#endif
 #define WUD_MAX_RETRIES      5
 #define WUD_RETRY_BACKOFF_US 200000u
 

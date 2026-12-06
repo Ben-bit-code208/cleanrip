@@ -34,7 +34,8 @@
 #include <time.h>
 #include <sys/statvfs.h>
 #include <fat.h>
-#include <ogc/timesupp.h>
+#include <time.h> /* timesupp not exposed in stock libogc headers */
+#include <ogc/lwp_watchdog.h>
 #include <ogc/machine/processor.h>
 #include "FrameBufferMagic.h"
 #include "IPLFontWrite.h"
@@ -59,8 +60,23 @@
 #include <wiiuse/wpad.h>
 #endif
 
+#ifdef HAVE_LIBNTFS
 #include <ntfs.h>
 static ntfs_md *mounts = NULL;
+#else
+/* NTFS not available in this build (ppc-libntfs not installed). */
+typedef void ntfs_md;
+static ntfs_md *mounts = NULL;
+#ifndef NTFS_DEFAULT
+#define NTFS_DEFAULT 0
+#endif
+#ifndef NTFS_RECOVER
+#define NTFS_RECOVER 0
+#endif
+static inline int ntfsMountDevice(void *iface, ntfs_md **m, u32 flags){ (void)iface; (void)m; (void)flags; return 0; }
+static inline void ntfsUnmount(const char *name, bool force){ (void)name; (void)force; }
+static inline const char *ntfsGetVolumeName(const char *name){ (void)name; return "NTFS"; }
+#endif
 
 #ifdef HW_RVL
 static DISC_INTERFACE* sdcard = &__io_wiisd;
@@ -140,7 +156,8 @@ static void* writer_thread(void* _msgq) {
 				if(selected_device != TYPE_READONLY) {
 					if (fp && fwrite(msg->data, msg->length, 1, fp)!=1) {
 						// write error, signal it by pushing a NULL message to the front
-						MQ_Jam(msg->ret_box, (mqmsg_t)NULL, MQ_MSG_BLOCK);
+						/* MQ_Jam not available in stock libogc; best-effort error signal */
+						MQ_Send(msg->ret_box, (mqmsg_t)NULL, MQ_MSG_NOBLOCK);
 						return NULL;
 					}
 				}
@@ -354,7 +371,7 @@ static void Initialise() {
 	VIDEO_SetPostRetraceCallback(InvalidatePADS);
 	VIDEO_SetBlack(false);
 	VIDEO_Flush();
-	VIDEO_WaitForFlush();
+	VIDEO_WaitVSync();
 
 	// setup the fifo and then init GX
 	void *gp_fifo = NULL;
@@ -632,6 +649,7 @@ static int initialise_device(int fs, int* select_ptr) {
 		sprintf(&mountPath[0], "fat:/");
 	}
 	else if (fs == TYPE_NTFS) {
+#ifdef HAVE_LIBNTFS
 		int mountCount = 0;
 		switch (*select_ptr) {
 			case TYPE_SD:
@@ -667,6 +685,12 @@ static int initialise_device(int fs, int* select_ptr) {
 			sprintf(&mountPath[0], "%s:/", mounts[0].name);
 			ret = 1;
 		}
+#else
+		DrawFrameStart();
+		DrawMessageBox(D_FAIL, "NTFS not available in this build. Use FAT32.");
+		DrawFrameFinish();
+		ret = 0;
+#endif
 	}
 	return ret;
 }
@@ -1704,20 +1728,24 @@ static void unmount_device(int fs) {
 		fatUnmount("fat:/");
 	}
 	else if (fs == TYPE_NTFS) {
-		ntfsUnmount(mounts[0].name, true);
-		free(mounts);
-		mounts = NULL;
+#ifdef HAVE_LIBNTFS
+		if (mounts) {
+			ntfsUnmount(mounts[0].name, true);
+			free(mounts);
+			mounts = NULL;
+		}
+#endif
 	}
 	if (device == TYPE_SD) {
-		sdcard->shutdown(sdcard);
+		sdcard->shutdown();
 	}
 #ifdef HW_DOL
 	else if (device == TYPE_M2LOADER) {
-		m2loader->shutdown(m2loader);
+		m2loader->shutdown();
 	}
 #else
 	else if (device == TYPE_USB) {
-		usb->shutdown(usb);
+		usb->shutdown();
 	}
 #endif
 }

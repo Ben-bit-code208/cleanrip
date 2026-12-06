@@ -7,7 +7,12 @@ ifeq ($(strip $(DEVKITPPC)),)
 $(error "Please set DEVKITPPC in your environment. export DEVKITPPC=<path to>devkitPPC")
 endif
 
+# Prefer libogc2 (as upstream cleanrip), fall back to stock libogc/devkitPPC rules
+ifneq (,$(wildcard $(DEVKITPRO)/libogc2/gamecube_rules))
 include $(DEVKITPRO)/libogc2/gamecube_rules
+else
+include $(DEVKITPRO)/devkitPPC/gamecube_rules
+endif
 
 #---------------------------------------------------------------------------------
 # TARGET is the name of the output

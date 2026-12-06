@@ -7,7 +7,12 @@ ifeq ($(strip $(DEVKITPPC)),)
 $(error "Please set DEVKITPPC in your environment. export DEVKITPPC=<path to>devkitPPC")
 endif
 
+# Prefer libogc2 (as upstream cleanrip), fall back to stock libogc/devkitPPC rules
+ifneq (,$(wildcard $(DEVKITPRO)/libogc2/wii_rules))
 include $(DEVKITPRO)/libogc2/wii_rules
+else
+include $(DEVKITPRO)/devkitPPC/wii_rules
+endif
 
 #---------------------------------------------------------------------------------
 # TARGET is the name of the output
@@ -26,7 +31,7 @@ TEXTURES	:=	images
 # options for code generation
 #---------------------------------------------------------------------------------
 
-CFLAGS		= -g -O2 -Wall $(MACHDEP) $(INCLUDE)
+CFLAGS		= -g -O2 -Wall $(MACHDEP) $(INCLUDE) $(NTFS_CFLAGS)
 CXXFLAGS	= $(CFLAGS)
 
 LDFLAGS		= -g $(MACHDEP) -Wl,-Map,$(notdir $@).map
@@ -34,7 +39,15 @@ LDFLAGS		= -g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
 #---------------------------------------------------------------------------------
-LIBS	:=	-lwiiuse -lbte -lntfs -logc -lfat -lmxml -lm
+# NTFS is optional (ppc-libntfs not in all dkp repos)
+ifneq (,$(wildcard $(DEVKITPRO)/portlibs/ppc/lib/libntfs.a))
+NTFS_LIB := -lntfs
+NTFS_CFLAGS := -DHAVE_LIBNTFS
+else
+NTFS_LIB :=
+NTFS_CFLAGS :=
+endif
+LIBS	:=	-lwiiuse -lbte $(NTFS_LIB) -logc -lfat -lmxml -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing

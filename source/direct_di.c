@@ -17,7 +17,9 @@
 
 #include "direct_di.h"
 #include "main.h"
+#ifdef HW_RVL
 #include "ios.h"
+#endif
 
 static di_state_t g_di_state;
 static lwpq_t g_di_queue;

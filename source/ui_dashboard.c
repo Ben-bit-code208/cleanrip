@@ -12,8 +12,8 @@ extern char txtbuffer[];
 static void draw_header(const char *title) {
     DrawFrameStart();
     DrawEmptyBox(10, 20, vmode->fbWidth-10, vmode->efbHeight-20, COLOR_BLACK);
-    WriteFontStyled(320, 40, title ? title : "CleanRip WUD Suite", 1.0f, true, defaultColor);
-    WriteFontStyled(320, 70, "Direct-DI MMIO  |  IOS58 USB2  |  No-SPOF", 0.7f, true, defaultColor);
+    WriteFontStyled(320, 40, (char*)(title ? title : "CleanRip WUD Suite"), 1.0f, true, defaultColor);
+    WriteFontStyled(320, 70, (char*)"Direct-DI MMIO  |  IOS58 USB2  |  No-SPOF", 0.7f, true, defaultColor);
 }
 
 void ui_dashboard_init(void) {

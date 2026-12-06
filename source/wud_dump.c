@@ -79,7 +79,7 @@ int wud_write_resume(const wud_dump_ctx_t *ctx) {
     r.format = (u32)ctx->format;
     r.crc32 = ctx->crc32;
     if (ctx->sha1_ctx) memcpy(r.sha1, ((SHA1Context*)ctx->sha1_ctx)->Message_Digest, 20); /* intermediate not final; final written separately */
-    strncpy(r.disc_path, ctx->out_path, sizeof(r.disc_path)-1);
+    memcpy(r.disc_path, ctx->out_path, sizeof(r.disc_path)-1); r.disc_path[sizeof(r.disc_path)-1]=0;
 
     char tmp[1108];
     snprintf(tmp, sizeof(tmp), "%s.tmp", ctx->resume_path);
@@ -158,7 +158,7 @@ int wud_dump_init(wud_dump_ctx_t *ctx, const char *mount_path, const char *game_
     ctx->bytes_total = WUD_TOTAL_BYTES;
     ctx->start_lba = 0;
     ctx->next_lba = 0;
-    ctx->end_lba = (u32)(WUD_TOTAL_BYTES / WUD_RAW_SECTOR);
+    ctx->end_lba = (u32)(WUD_TOTAL_BYTES / 2048u);
     wud_make_paths(ctx, mount_path, game_id);
 
     wud_resume_t r;
@@ -196,7 +196,7 @@ int wud_dump_init(wud_dump_ctx_t *ctx, const char *mount_path, const char *game_
 
     /* WUX header placeholder when starting fresh */
     if (ctx->format == WUD_FMT_WUX && ctx->bytes_written == 0) {
-        wux_write_header(ctx->fp, (u64)ctx->end_lba, WUD_RAW_SECTOR);
+        wux_write_header(ctx->fp, (u64)ctx->end_lba, 2048u);
     }
 
     ctx->active = 1;
@@ -206,7 +206,7 @@ int wud_dump_init(wud_dump_ctx_t *ctx, const char *mount_path, const char *game_
 static int wud_read_with_retry(void *buf, u32 lba, u32 count_sectors) {
     int err = -1;
     for (int attempt = 0; attempt < WUD_MAX_RETRIES; attempt++) {
-        err = direct_di_read(buf, count_sectors * WUD_RAW_SECTOR, (u64)lba * WUD_RAW_SECTOR);
+        err = direct_di_read(buf, count_sectors * 2048u, (u64)lba * 2048u);
         if (err == 0) return 0;
         /* Reset drive and backoff */
         direct_di_reset();
@@ -225,7 +225,7 @@ int wud_dump_run(wud_dump_ctx_t *ctx) {
     if (!ctx || !ctx->active || !ctx->fp) return -1;
 
     const u32 sectors_per_chunk = 16; /* 32KB */
-    const u32 chunk_bytes = sectors_per_chunk * WUD_RAW_SECTOR;
+    const u32 chunk_bytes = sectors_per_chunk * 2048u;
     u8 *buf = (u8*)memalign(32, chunk_bytes);
     u8 *zero = (u8*)memalign(32, chunk_bytes);
     if (!buf || !zero) { if(buf) free(buf); if(zero) free(zero); return -2; }
@@ -234,7 +234,6 @@ int wud_dump_run(wud_dump_ctx_t *ctx) {
     u64 start_time = gettime();
     u64 last_ui = start_time;
     u64 last_checkpoint = start_time;
-    u32 last_lba = ctx->next_lba;
 
     while (ctx->next_lba < ctx->end_lba && !ctx->cancelled) {
         /* allow cancel / safe stop */
@@ -246,7 +245,7 @@ int wud_dump_run(wud_dump_ctx_t *ctx) {
 
         u32 remain = ctx->end_lba - ctx->next_lba;
         u32 count = remain < sectors_per_chunk ? remain : sectors_per_chunk;
-        u32 bytes = count * WUD_RAW_SECTOR;
+        u32 bytes = count * 2048u;
 
         int r = wud_read_with_retry(buf, ctx->next_lba, count);
         if (r != 0) {
