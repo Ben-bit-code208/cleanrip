@@ -16,6 +16,11 @@ jobs:
         shell: bash
 
     steps:
+      - name: Install GameCube NTFS library
+        run: |
+          sudo dkp-pacman -Sy --noconfirm
+          sudo dkp-pacman -S --needed --noconfirm gamecube-ntfs || sudo dkp-pacman -S --needed --noconfirm libntfs
+
       - name: Checkout
         uses: actions/checkout@v7
 
