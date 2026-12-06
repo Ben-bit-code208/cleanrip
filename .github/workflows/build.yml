@@ -16,11 +16,6 @@ jobs:
         shell: bash
 
     steps:
-      - name: Install packages
-        run: |
-          sudo dkp-pacman -Sy
-          sudo dkp-pacman -S --needed --noconfirm wii-dev gamecube-dev ppc-mxml ppc-zlib
-
       - name: Checkout
         uses: actions/checkout@v7
 
