@@ -125,7 +125,11 @@ void verify_download(const char *mountPath) {
 		if(!net_initialized) {
 			char ip[16];
 			DrawMessageBox(D_INFO, "Checking for DAT updates\n \nInitializing Network...");
-			res = if_config(ip, NULL, NULL, true, 30);
+						res = if_config(ip, NULL, NULL, true
+#ifdef CLEANRIP_IFCONFIG_5ARGS
+				, 30
+#endif
+			);
       		if(res >= 0) {
 	      		sprintf(txtbuffer, "Checking for DAT updates\nNetwork Initialized!\nIP: %s", ip);
 	      		DrawMessageBox(D_INFO, txtbuffer);

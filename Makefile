@@ -10,8 +10,10 @@ endif
 # Prefer libogc2 (as upstream cleanrip), fall back to stock libogc/devkitPPC rules
 ifneq (,$(wildcard $(DEVKITPRO)/libogc2/wii_rules))
 include $(DEVKITPRO)/libogc2/wii_rules
+CLEANRIP_LIBOGC2 := 1
 else
 include $(DEVKITPRO)/devkitPPC/wii_rules
+CLEANRIP_LIBOGC2 := 0
 endif
 
 #---------------------------------------------------------------------------------
@@ -31,7 +33,12 @@ TEXTURES	:=	images
 # options for code generation
 #---------------------------------------------------------------------------------
 
-CFLAGS		= -g -O2 -Wall $(MACHDEP) $(INCLUDE) $(NTFS_CFLAGS)
+ifeq ($(CLEANRIP_LIBOGC2),0)
+IFCONFIG_CFLAGS := -DCLEANRIP_IFCONFIG_5ARGS
+else
+IFCONFIG_CFLAGS :=
+endif
+CFLAGS		= -g -O2 -Wall $(MACHDEP) $(INCLUDE) $(NTFS_CFLAGS) $(IFCONFIG_CFLAGS)
 CXXFLAGS	= $(CFLAGS)
 
 LDFLAGS		= -g $(MACHDEP) -Wl,-Map,$(notdir $@).map
