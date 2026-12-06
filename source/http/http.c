@@ -16,7 +16,8 @@
 #include <unistd.h>
 #include <ogcsys.h>
 #include <network.h>
-#include <ogc/timesupp.h>
+#include <time.h>
+#include <ogc/lwp_watchdog.h> /* for gettime/diff_ticks */
 #include <sys/types.h>
 #include <sys/errno.h>
 #include <fcntl.h>

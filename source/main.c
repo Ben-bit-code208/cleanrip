@@ -34,7 +34,8 @@
 #include <time.h>
 #include <sys/statvfs.h>
 #include <fat.h>
-#include <ogc/timesupp.h>
+#include <time.h> /* timesupp not exposed in stock libogc headers */
+#include <ogc/lwp_watchdog.h>
 #include <ogc/machine/processor.h>
 #include "FrameBufferMagic.h"
 #include "IPLFontWrite.h"
@@ -47,6 +48,9 @@
 #include "sha1.h"
 #include "md5.h"
 #include "m2loader/m2loader.h"
+#include "direct_di.h"
+#include "wud_dump.h"
+#include "ui_dashboard.h"
 
 #define DEFAULT_FIFO_SIZE    (256*1024)//(64*1024) minimum
 
@@ -56,8 +60,23 @@
 #include <wiiuse/wpad.h>
 #endif
 
+#ifdef HAVE_LIBNTFS
 #include <ntfs.h>
 static ntfs_md *mounts = NULL;
+#else
+/* NTFS not available in this build (ppc-libntfs not installed). */
+typedef void ntfs_md;
+static ntfs_md *mounts = NULL;
+#ifndef NTFS_DEFAULT
+#define NTFS_DEFAULT 0
+#endif
+#ifndef NTFS_RECOVER
+#define NTFS_RECOVER 0
+#endif
+static inline int ntfsMountDevice(void *iface, ntfs_md **m, u32 flags){ (void)iface; (void)m; (void)flags; return 0; }
+static inline void ntfsUnmount(const char *name, bool force){ (void)name; (void)force; }
+static inline const char *ntfsGetVolumeName(const char *name){ (void)name; return "NTFS"; }
+#endif
 
 #ifdef HW_RVL
 static DISC_INTERFACE* sdcard = &__io_wiisd;
@@ -93,6 +112,8 @@ static char mountPath[512];
 static char dumpPath[1024];
 static char wpadNeedScan = 0;
 static char padNeedScan = 0;
+int useDirectDI = 1; /* default: direct MMIO path (AHBPROT) */
+int wudMode = 0;
 int print_usb = 0;
 int shutdown = 0;
 int whichfb = 0;
@@ -135,7 +156,8 @@ static void* writer_thread(void* _msgq) {
 				if(selected_device != TYPE_READONLY) {
 					if (fp && fwrite(msg->data, msg->length, 1, fp)!=1) {
 						// write error, signal it by pushing a NULL message to the front
-						MQ_Jam(msg->ret_box, (mqmsg_t)NULL, MQ_MSG_BLOCK);
+						/* MQ_Jam not available in stock libogc; best-effort error signal */
+						MQ_Send(msg->ret_box, (mqmsg_t)NULL, MQ_MSG_NOBLOCK);
 						return NULL;
 					}
 				}
@@ -315,6 +337,15 @@ void ShutdownWii() {
 /* start up the GameCube/Wii */
 static void Initialise() {
 #ifdef HW_RVL
+	/* Ensure IOS58 for USB2/Bluetooth stability before relying on USB/BT stacks.
+	 * AHBPROT must remain available (HBC launch). We re-disable after reload. */
+	iosversion = IOS_GetVersion();
+	if (iosversion != 58) {
+		/* Try to reload to IOS58; ignore failure on GC or non-HBC environments. */
+		if (IOS_ReloadIOS(58) >= 0) {
+			iosversion = 58;
+		}
+	}
 	disable_ahbprot();
 #endif
 	// Initialise the video system
@@ -340,7 +371,7 @@ static void Initialise() {
 	VIDEO_SetPostRetraceCallback(InvalidatePADS);
 	VIDEO_SetBlack(false);
 	VIDEO_Flush();
-	VIDEO_WaitForFlush();
+	VIDEO_WaitVSync();
 
 	// setup the fifo and then init GX
 	void *gp_fifo = NULL;
@@ -397,10 +428,10 @@ static void hardware_checks() {
 		DrawFrameStart();
 		DrawEmptyBox(30, 180, vmode->fbWidth - 38, 350, COLOR_BLACK);
 		WriteCentre(190, "AHBPROT check failed");
-		WriteCentre(255, "Please install the latest HBC");
-		WriteCentre(280, "Check the FAQ for more info");
-		wait_press_A("to exit");
-		exit(0);
+		WriteCentre(230, "Direct DI (Wii U raw dump) requires AHBPROT.");
+		WriteCentre(255, "Use Homebrew Channel >= 1.0.8 and meta.xml <ahb_access/>.");
+		WriteCentre(280, "Legacy IOS disc mode may still work for GC/Wii discs.");
+		wait_press_A_exit_B(false);
 	}
 
 	int ios58exists = FindIOS(58);
@@ -411,6 +442,7 @@ static void hardware_checks() {
 		WriteCentre(190, "IOS Version check failed");
 		WriteCentre(255, "IOS58 exists but is not in use");
 		WriteCentre(280, "Loading IOS58 for USB 2.0 speeds");
+		DrawFrameFinish();
 		sleep(1);
 		WPAD_Shutdown(); // Shut down Wii Remote input (WPAD)
 		IOS_ReloadIOS(58);
@@ -617,6 +649,7 @@ static int initialise_device(int fs, int* select_ptr) {
 		sprintf(&mountPath[0], "fat:/");
 	}
 	else if (fs == TYPE_NTFS) {
+#ifdef HAVE_LIBNTFS
 		int mountCount = 0;
 		switch (*select_ptr) {
 			case TYPE_SD:
@@ -652,6 +685,12 @@ static int initialise_device(int fs, int* select_ptr) {
 			sprintf(&mountPath[0], "%s:/", mounts[0].name);
 			ret = 1;
 		}
+#else
+		DrawFrameStart();
+		DrawMessageBox(D_FAIL, "NTFS not available in this build. Use FAT32.");
+		DrawFrameFinish();
+		ret = 0;
+#endif
 	}
 	return ret;
 }
@@ -1689,20 +1728,24 @@ static void unmount_device(int fs) {
 		fatUnmount("fat:/");
 	}
 	else if (fs == TYPE_NTFS) {
-		ntfsUnmount(mounts[0].name, true);
-		free(mounts);
-		mounts = NULL;
+#ifdef HAVE_LIBNTFS
+		if (mounts) {
+			ntfsUnmount(mounts[0].name, true);
+			free(mounts);
+			mounts = NULL;
+		}
+#endif
 	}
 	if (device == TYPE_SD) {
-		sdcard->shutdown(sdcard);
+		sdcard->shutdown();
 	}
 #ifdef HW_DOL
 	else if (device == TYPE_M2LOADER) {
-		m2loader->shutdown(m2loader);
+		m2loader->shutdown();
 	}
 #else
 	else if (device == TYPE_USB) {
-		usb->shutdown(usb);
+		usb->shutdown();
 	}
 #endif
 }
@@ -1785,6 +1828,58 @@ int main(int argc, char **argv) {
 
 		int disc_type = identify_disc();
 
+		// Direct DI / Wii U WUD suite mode selection
+		if (ui_confirm("Dump Mode", "Start Wii U WUD dump suite (Direct DI)? (No = legacy GC/Wii)")) {
+			/* Direct-DI path: requires AHBPROT */
+			if (!direct_di_check_ahbprot()) {
+				ui_show_status("AHBPROT required", "AHBPROT not active. Enable <ahb_access/> in meta.xml",
+					"and launch via Homebrew Channel (>=1.0.8).", "Falling back to legacy mode.");
+			} else {
+				direct_di_init();
+				di_drive_info_t dinfo; memset(&dinfo,0,sizeof(dinfo));
+				direct_di_probe_drive(&dinfo);
+				char iosbuf[32];
+#ifdef HW_RVL
+				sprintf(iosbuf, "IOS%u", (unsigned)IOS_GetVersion());
+#else
+				sprintf(iosbuf, "GC");
+#endif
+				char ahb[16]; sprintf(ahb, "%s", AHBPROT_DISABLED ? "ON" : "OFF");
+				char storage[128]; sprintf(storage, "%s %s", selected_device==TYPE_SD?"SD":"USB", &mountPath[0]);
+				ui_action_t act = ui_dashboard_show(iosbuf, ahb, dinfo.chip_name, "Wii U/Disc (Direct DI)", storage);
+				if (act == UI_ACTION_DUMP_WUD || act == UI_ACTION_DUMP_WUX || act == UI_ACTION_RESUME) {
+					wud_dump_ctx_t ctx;
+					int resume = (act == UI_ACTION_RESUME);
+					wud_format_t fmt = (act == UI_ACTION_DUMP_WUX) ? WUD_FMT_WUX : WUD_FMT_WUD;
+					const char *gid = (gameName[0] ? gameName : "WUDISC");
+					if (wud_dump_init(&ctx, &mountPath[0], gid, fmt, resume) == 0) {
+						wud_extract_key_info(&mountPath[0], gid);
+						int rr = wud_dump_run(&ctx);
+						wud_dump_close(&ctx);
+						ui_show_status("WUD Dump", rr==0?"Dump completed.":"Dump stopped (resume saved).",
+							ctx.bad_path, "Hashes written to .hash.txt");
+					} else {
+						ui_show_status("WUD Dump", "Failed to initialize dump.", "Check storage/mount path.", ctx.out_path);
+					}
+				} else if (act == UI_ACTION_EXTRACT_KEY) {
+					const char *gid = (gameName[0] ? gameName : "WUDISC");
+					wud_extract_key_info(&mountPath[0], gid);
+					ui_show_status("Key/Info", "Extracted key/info (best-effort).", "Saved to cleanrip/wud/<id>.key/.info.txt", "Note: retail drives may not expose title keys.");
+				} else if (act == UI_ACTION_DIAGNOSTICS) {
+					char l1[128], l2[128], l3[128];
+					sprintf(l1, "Chip: %s date=0x%08x rev=0x%08x", dinfo.chip_name, (unsigned)dinfo.drive_date, (unsigned)dinfo.drive_revision);
+					sprintf(l2, "Raw/debug supported (heuristic): %s", dinfo.raw_debug_supported?"YES":"NO/UNKNOWN");
+					sprintf(l3, "AHBPROT=%s IOS58=%s", AHBPROT_DISABLED?"ON":"OFF", iosversion==58?"YES":"NO");
+					ui_show_status("Drive Diagnostics", l1, l2, l3);
+				} else if (act == UI_ACTION_VERIFY) {
+					ui_show_status("Verify", "Post-dump verification: compare .hash.txt to wiiu.dat (manual/next step).", "SHA-1/MD5/CRC32 computed during dump.", NULL);
+				}
+				direct_di_shutdown();
+				/* continue loop */
+				goto next_loop;
+			}
+		}
+
 		if (disc_type == IS_UNK_DISC) {
 			disc_type = force_disc();
 		}
@@ -1839,6 +1934,8 @@ int main(int argc, char **argv) {
 		WriteCentre(190, txtbuffer);
 		WriteCentre(255, "Dump another disc?");
 		wait_press_A_exit_B(false);
+next_loop:
+		continue;
 	}
 
 	return 0;

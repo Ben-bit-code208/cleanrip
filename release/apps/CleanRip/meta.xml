@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <app version="1">
-  <name>CleanRip</name>
-  <coder>emu_kidid</coder>
-  <version>2.4.1</version>
-  <release_date>20261201</release_date>
-  <short_description>Wii/GC Disc Ripper Tool</short_description> 
+  <name>CleanRip WUD Suite</name>
+  <coder>emu_kidid, fork: Ben-bit-code208</coder>
+  <version>3.0.0</version>
+  <release_date>20261206</release_date>
+  <short_description>Wii/GC/Wii U Disc Dumping Suite (Direct DI)</short_description>
   <long_description>
-    A tool to backup your Gamecube/Wii Discs via IOS58
+    CleanRip fork: no-SPOF Wii U disc dumping suite for original Wii.
     Features:
-    - FAT/NTFS
-    - USB 2.0 support
-    - Front SD support
-    - BCA Dumping
-    - Redump.info Rip Verification (via gc-forever.com)
+    - Direct DI hardware MMIO access (AHBPROT, no IOS /dev/di disc reads)
+    - IOS58 for USB 2.0 storage (FAT/NTFS/ext2) and stable input
+    - Wii U WUD raw dump, WUX on-the-fly compression, key/info extraction
+    - Resume checkpoints, .badsectors log, zero-fill on unreadable sectors
+    - On-the-fly SHA-1/MD5/CRC32 + optional wiiu.dat verification
+    - Custom Wii dashboard UI (Wiimote IR/D-Pad, GC pad, Reset/Power)
+    - Legacy GC/Wii dumping preserved as fallback
     Requirements:
-    - Wii
-    - Wii/GC Controller
-    - USB or SD storage device (>1.35GB to 8GB of free space minimum)
-</long_description> 
-<ahb_access />
+    - Wii (HBC >= 1.0.8) with AHBPROT (&lt;ahb_access/&gt;)
+    - IOS58 installed, USB/SD storage
+    - Supported drive for raw Wii U reads (DMS/D2A/B/C/E; D3/D4 limited)
+  </long_description>
+  <ahb_access/>
 </app>

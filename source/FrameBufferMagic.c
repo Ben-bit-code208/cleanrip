@@ -459,7 +459,7 @@ void DrawFrameFinish() {
 
 	VIDEO_SetNextFramebuffer(xfb[whichfb]);
 	VIDEO_Flush();
- 	VIDEO_WaitForFlush();
+	VIDEO_WaitVSync();
 }
 
 void DrawDatInfo(int disc_type) {
