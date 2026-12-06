@@ -57,7 +57,7 @@ int ui_confirm(const char *title, const char *question) {
 ui_action_t ui_dashboard_show(const char *iosver, const char *ahb, const char *drive_chip, const char *disc_type, const char *storage_line) {
     static const char *items[] = {
         "Dump WUD (Raw)",
-        "Dump WUX (Compressed)",
+        "Dump WUD (WUX container planned)",
         "Extract Keys & Info",
         "Resume Dump",
         "Verify Dump / Redump Check",
