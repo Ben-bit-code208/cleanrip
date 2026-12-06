@@ -28,8 +28,8 @@ void ui_show_status(const char *title, const char *line1, const char *line2, con
     WriteCentre(380, "Press A to continue");
     DrawAButton(240, 360);
     DrawFrameFinish();
-    while (PAD_ButtonsHeld(0) & PAD_BUTTON_A) { VIDEO_WaitVSync(); PAD_ScanPads(); }
-    while (!(PAD_ButtonsHeld(0) & PAD_BUTTON_A)) { VIDEO_WaitVSync(); PAD_ScanPads(); }
+    while (1) { PAD_ScanPads(); if(!(PAD_ButtonsHeld(0) & PAD_BUTTON_A)) break; VIDEO_WaitVSync(); }
+    while (1) { PAD_ScanPads(); if(PAD_ButtonsDown(0) & PAD_BUTTON_A) break; VIDEO_WaitVSync(); }
 }
 
 int ui_confirm(const char *title, const char *question) {
@@ -40,12 +40,17 @@ int ui_confirm(const char *title, const char *question) {
         DrawSelectableButton(120, 300, -1, 330, "Yes", sel ? B_SELECTED : B_NOSELECT, -1);
         DrawSelectableButton(380, 300, -1, 330, "No", !sel ? B_SELECTED : B_NOSELECT, -1);
         DrawFrameFinish();
-        while (!(PAD_ButtonsHeld(0) & (PAD_BUTTON_LEFT|PAD_BUTTON_RIGHT|PAD_BUTTON_A|PAD_BUTTON_B))) { VIDEO_WaitVSync(); PAD_ScanPads(); }
-        u32 b = PAD_ButtonsHeld(0);
-        if (b & (PAD_BUTTON_LEFT|PAD_BUTTON_RIGHT)) sel = !sel;
-        if (b & PAD_BUTTON_A) { while(PAD_ButtonsHeld(0)&PAD_BUTTON_A){PAD_ScanPads();VIDEO_WaitVSync();} return sel; }
-        if (b & PAD_BUTTON_B) { while(PAD_ButtonsHeld(0)&PAD_BUTTON_B){PAD_ScanPads();VIDEO_WaitVSync();} return 0; }
-        while (PAD_ButtonsHeld(0) & (PAD_BUTTON_LEFT|PAD_BUTTON_RIGHT|PAD_BUTTON_A|PAD_BUTTON_B)) { VIDEO_WaitVSync(); PAD_ScanPads(); }
+        while (1) {
+            PAD_ScanPads();
+            u32 d = PAD_ButtonsDown(0);
+            if (d & (PAD_BUTTON_LEFT|PAD_BUTTON_RIGHT|PAD_BUTTON_A|PAD_BUTTON_B)) { 
+                if (d & (PAD_BUTTON_LEFT|PAD_BUTTON_RIGHT)) sel = !sel;
+                if (d & PAD_BUTTON_A) { while(1){PAD_ScanPads(); if(!(PAD_ButtonsHeld(0)&PAD_BUTTON_A)) break; VIDEO_WaitVSync();} return sel; }
+                if (d & PAD_BUTTON_B) { while(1){PAD_ScanPads(); if(!(PAD_ButtonsHeld(0)&PAD_BUTTON_B)) break; VIDEO_WaitVSync();} return 0; }
+                break;
+            }
+            VIDEO_WaitVSync();
+        }
     }
 }
 
@@ -74,24 +79,26 @@ ui_action_t ui_dashboard_show(const char *iosver, const char *ahb, const char *d
         WriteFontStyled(320, 420, "D-Pad/IR: move  A: select  B: exit  Reset/Power: safe stop", 0.6f, true, defaultColor);
         DrawFrameFinish();
 
-        while (!(PAD_ButtonsHeld(0) & (PAD_BUTTON_UP|PAD_BUTTON_DOWN|PAD_BUTTON_A|PAD_BUTTON_B|PAD_BUTTON_START))) { VIDEO_WaitVSync(); PAD_ScanPads(); }
-        u32 b = PAD_ButtonsHeld(0);
-        if (b & PAD_BUTTON_UP) { sel = (sel + n - 1) % n; }
-        if (b & PAD_BUTTON_DOWN) { sel = (sel + 1) % n; }
-        if (b & PAD_BUTTON_A) {
-            while(PAD_ButtonsHeld(0)&PAD_BUTTON_A){PAD_ScanPads();VIDEO_WaitVSync();}
-            switch(sel) {
-                case 0: return UI_ACTION_DUMP_WUD;
-                case 1: return UI_ACTION_DUMP_WUX;
-                case 2: return UI_ACTION_EXTRACT_KEY;
-                case 3: return UI_ACTION_RESUME;
-                case 4: return UI_ACTION_VERIFY;
-                case 5: return UI_ACTION_DIAGNOSTICS;
-                case 6: return UI_ACTION_BACK;
+        while (1) {
+            PAD_ScanPads();
+            u32 d = PAD_ButtonsDown(0);
+            if (d & PAD_BUTTON_UP) { sel = (sel + n - 1) % n; break; }
+            if (d & PAD_BUTTON_DOWN) { sel = (sel + 1) % n; break; }
+            if (d & PAD_BUTTON_A) {
+                while(1){PAD_ScanPads(); if(!(PAD_ButtonsHeld(0)&PAD_BUTTON_A)) break; VIDEO_WaitVSync();}
+                switch(sel) {
+                    case 0: return UI_ACTION_DUMP_WUD;
+                    case 1: return UI_ACTION_DUMP_WUX;
+                    case 2: return UI_ACTION_EXTRACT_KEY;
+                    case 3: return UI_ACTION_RESUME;
+                    case 4: return UI_ACTION_VERIFY;
+                    case 5: return UI_ACTION_DIAGNOSTICS;
+                    case 6: return UI_ACTION_BACK;
+                }
             }
+            if (d & (PAD_BUTTON_B|PAD_BUTTON_START)) { while(1){PAD_ScanPads(); if(!(PAD_ButtonsHeld(0)&(PAD_BUTTON_B|PAD_BUTTON_START))) break; VIDEO_WaitVSync();} return UI_ACTION_BACK; }
+            VIDEO_WaitVSync();
         }
-        if (b & (PAD_BUTTON_B|PAD_BUTTON_START)) { while(PAD_ButtonsHeld(0)&(PAD_BUTTON_B|PAD_BUTTON_START)){PAD_ScanPads();VIDEO_WaitVSync();} return UI_ACTION_BACK; }
-        while (PAD_ButtonsHeld(0) & (PAD_BUTTON_UP|PAD_BUTTON_DOWN|PAD_BUTTON_A|PAD_BUTTON_B|PAD_BUTTON_START)) { VIDEO_WaitVSync(); PAD_ScanPads(); }
     }
 }
 
