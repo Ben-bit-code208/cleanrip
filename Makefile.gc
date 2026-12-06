@@ -10,8 +10,10 @@ endif
 # Prefer libogc2 (as upstream cleanrip), fall back to stock libogc/devkitPPC rules
 ifneq (,$(wildcard $(DEVKITPRO)/libogc2/gamecube_rules))
 include $(DEVKITPRO)/libogc2/gamecube_rules
+CLEANRIP_LIBOGC2 := 1
 else
 include $(DEVKITPRO)/devkitPPC/gamecube_rules
+CLEANRIP_LIBOGC2 := 0
 endif
 
 #---------------------------------------------------------------------------------

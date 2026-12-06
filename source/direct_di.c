@@ -26,6 +26,12 @@ static lwpq_t g_di_queue;
 static volatile int g_di_done;
 static vu32 g_di_last_status;
 
+#ifdef HW_RVL
+/* libogc2 uses frame_context* and 2-arg IRQ_Request; stock libogc uses void* and 3-arg. */
+#include <ogc/irq.h>
+#endif
+
+/* IRQ handler signature differs: stock libogc = (u32,void*), libogc2 = (u32,frame_context*). */
 static void __di_irq_handler(u32 irq, void *ctx) {
     (void)irq; (void)ctx;
     g_di_last_status = *DI_SR;
@@ -34,6 +40,7 @@ static void __di_irq_handler(u32 irq, void *ctx) {
     g_di_done = 1;
     LWP_ThreadBroadcast(g_di_queue);
 }
+
 
 int direct_di_check_ahbprot(void) {
 #ifdef HW_RVL
@@ -148,7 +155,8 @@ int direct_di_init(void) {
     }
 
     LWP_InitQueue(&g_di_queue);
-    IRQ_Request(IRQ_PI_DI, __di_irq_handler, NULL);
+    /* Polling-based wait is used (see di_wait_done). Avoid IRQ_Request here because
+     * stock libogc and libogc2 differ in handler signature/arity. */
     __UnmaskIrq(IRQMASK(IRQ_PI_DI));
 
     direct_di_reset();
@@ -159,7 +167,6 @@ int direct_di_init(void) {
 void direct_di_shutdown(void) {
     if (!g_di_state.initialized) return;
     __MaskIrq(IRQMASK(IRQ_PI_DI));
-    IRQ_Free(IRQ_PI_DI);
     LWP_CloseQueue(g_di_queue);
     g_di_state.initialized = 0;
 }
