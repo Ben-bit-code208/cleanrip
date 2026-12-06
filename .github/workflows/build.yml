@@ -25,6 +25,12 @@ jobs:
           sudo dkp-pacman -Sy
           sudo dkp-pacman -S --noconfirm --ask 4 gamecube-tools-git libogc2 libogc2-libdvm libogc2-libntfs
 
+      -  name: Install libogc2 and dependencies
+         run: |
+            dkp-pacman -Syu --noconfirm
+            dkp-pacman -S --noconfirm gamecube-tools-git libogc2 libogc2-libdvm libogc2-libntfs ppc-mxml
+
+
       - name: Checkout
         uses: actions/checkout@v7
 
